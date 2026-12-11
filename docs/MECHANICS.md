@@ -699,6 +699,188 @@ password "IMPE". The script codes are listed in ENGINE.md, "Talk scripts".
   (`endgame.c`, comment above EndgameMain).
 - `PrintCertificate` (ENDGAME 0326) prints the closing certificate.
 
+## Changes since Ultima IV
+
+What a player of Ultima IV finds different in Ultima V, read from both decompilations. "U4:"
+points into the Ultima IV decompilation (repository u4-decompiled-port): a section of its
+`docs/MECHANICS.md` or `docs/ENGINE.md`, or a file and function in its `SRC/`. "here:" points
+into this repository. The character import is in "Importing from Ultima IV" above and is only
+summarised here.
+
+The changes most players notice first: a clock with day and night, one karma value in place of
+eight virtues, townsfolk with daily schedules, a second world underground, new combat formulas,
+48 spells in eight circles, and a new goal (the Shadowlords instead of the Codex). Each is below.
+
+### World and travel
+
+- **New: a clock.** Ultima IV has no calendar and no day or night, only a move counter (U4:
+  MECHANICS.md 1.9). Here every action costs minutes, and days, 28-day months and 13-month years
+  pass (here: `world.c` AdvanceTime). Outdoors it is dark before 5:00 and after 19:00 (here:
+  "Light"); in Ultima IV light matters only in dungeons (U4: MECHANICS.md 1.4).
+- **New: the underworld**, a second 256x256 map below Britannia, with earthquakes (here: ENGINE.md
+  "The overworld", `mainout.c` CheckEarthquake). Ultima IV has one world map, `WORLD.MAP` (U4:
+  ENGINE.md section 5).
+- **Changed: moongates.** Ultima IV: eight fixed gates, the open one set by Trammel's phase, the
+  exit by Felucca's, the moons moved by screen redraws and reset on every load (U4: MECHANICS.md
+  1.5, `U4_MAP.C` CheckMoongate). Here a gate rises at night (20:00 to 4:59) only where a moonstone
+  is buried and leads to the moonstone of Trammel's phase before noon, Felucca's after (here:
+  `world.c` UpdateMoongates, EnterMoongate); the phases come from a table by day of the month
+  (here: `world.c`, `moonPhases`).
+- **Changed: sailing.** Ultima IV: a move under sail succeeds by wind and move counter (U4:
+  MECHANICS.md 1.6, `U4_MAP.C` WindAllows; in Ultima IV Yell makes a horse gallop instead,
+  `U4_EXPLO.C` CMD_Yell). Here Yell hoists and furls the sails, and running into land under sail
+  is "COLLISION!" and damages the hull (here: `cmds2.c` YellCmd, `mainout.c`). Ultima IV's hull
+  mends itself up to 50 (U4: MECHANICS.md 1.3); here the party holes up aboard (here:
+  `commands.c` HoleUpCmd).
+- **New: shipwrights and skiffs** (here: "Prices"). Ultima IV has no ship shop among its `SHP_*`
+  routines and no skiff in its source (U4: `U4_SHOPS.C`), so ships come only from pirates
+  **(inferred)**.
+- **Gone: the balloon.** Ultima IV's drifts with the wind in real time (U4: MECHANICS.md 1.6,
+  `U4_ANIM.C` DriftBalloon); here flying is a magic carpet, used with Use (here: `cast.c` UseCmd).
+- **Changed: bridge trolls.** 1 time in 8 in both (U4: MECHANICS.md 1.7, `U4_EVT.C` TileEffects;
+  here: `mainout.c` BridgeTrolls); Ultima IV always fights, here the party may sneak past on
+  dexterity or pay a toll.
+
+### Character creation and stats
+
+- **Changed: eight virtues become one karma.** Ultima IV keeps eight values, 0 meaning partial
+  Avatarhood (U4: MECHANICS.md 3.1, `U4_UTIL.C` karma_dec). Here one karma number, at most 99
+  (here: "Karma").
+- **Kept: the gypsy's seven knock-out questions** (U4: MECHANICS.md 4.2, `SRC-TITLE/TITLE_1.C` GypsyReading;
+  here: `font.c` CreateCharacter). **Changed:** Ultima IV adds +5 to the virtue and +3 or +1 to
+  stats for every choice; here only the winner's +2 or +1 bonuses are added.
+- **Changed: classes.** Ultima IV has eight, each limited to some weapons and armour (U4:
+  MECHANICS.md 4.5, `U4_LOCAT.C` ClassMasks). Here Avatar, Mage, Bard and Fighter, plus the Ultima
+  IV letters for an imported character (here: `macros.h` CLASS_LIST, `intro2.c`
+  ConvertU4Savegame); no class test was found in
+  equipping (here: `zstats.c` EquipOrRemove) **(inferred)**.
+- **Changed: scale.** Ultima IV: stats up to 50, max HP = 100 x level (U4: MECHANICS.md 4.1).
+  Here: stats up to 30, max HP = 30 x level (here: "Levels and the apparition").
+- **Changed: gaining a level.** Ultima IV: only at Lord British, +1 to +8 to each stat (U4:
+  MECHANICS.md 4.4, `U4_LB.C` LB_LevelUp). Here: an apparition after a rest, 25 times in 100, +1
+  to one stat (here: `outsubsb.c` Apparition). The experience steps (100, 200, 400 ... 6400) are
+  **kept**.
+- **Changed: MP.** Ultima IV regains 1 a turn (U4: MECHANICS.md 4.4, `U4_UTIL.C` MP_recover); here
+  MP comes back only all at once, by a rest, an inn or the apparition (here: "Magic points").
+- **Changed: the party.** Ultima IV: up to 8, joining needs the town's virtue at 40 and the Avatar's
+  max HP at 100 x the new size (U4: MECHANICS.md 2.5, `U4_TALK.C` TLK_join). Here: up to 6 of a
+  roster of 16, with no such test (here: `talk.c` Join). **New:** members can wait at an inn
+  (here: "Inns").
+- **New: the Ultima IV import** of the first character of `PARTY.SAV` (U4: ENGINE.md section 9;
+  here: "Importing from Ultima IV", `intro2.c` ConvertU4Savegame). A character with all eight
+  virtues at 0 becomes class Avatar.
+
+### Combat
+
+- **Changed: to hit.** Ultima IV: never a miss at DEX 40 or more, else a miss with chance
+  (127 - DEX)/256; foes have no defence (U4: MECHANICS.md 5.4, `U4_COMBA.C` TryDamage). Here: the
+  defender's dexterity against the attacker's stat on `Random1To30` (here: `combat.c` RollToHit).
+- **Changed: damage.** Ultima IV: 0 to STR + weapon - 1 (U4: MECHANICS.md 5.4); here 1 to the
+  weapon's attack, less 1 to the defence (here: `combat.c` RollDamage).
+- **Changed: armour.** Ultima IV: the chance a foe's blow misses (U4: MECHANICS.md 5.5, `U4_AI.C`
+  FoeMelee). Here a weight and a defence value, though the defence does not reach the damage roll
+  as the code stands (here: "The armour total that is never used").
+- **Changed: monsters.** Ultima IV gives each one number, base HP, which also sets its damage (U4:
+  MECHANICS.md 5.5, 5.7, `U4_COMBC.C` MonsterMaxHP). Here str, dex, int, def, atk, HP, group size
+  and treasure (here: "Monster table").
+- **Changed: group size.** Ultima IV: 1 to min(8, 2 x party size) (U4: MECHANICS.md 5.2,
+  `U4_COMBC.C` PlaceFoes). Here: up to the monster's maximum, at most 26 (here: `battle.c`
+  SetUpCombat).
+- **Changed: experience.** Ultima IV: base HP / 16 + 1 (U4: MECHANICS.md 4.4). Here: max HP / 4 + 1
+  (here: `combat.c` ApplyDamage).
+- **Changed: fleeing and turn order.** Ultima IV: foes flee below 24 HP, and the party acts before
+  the foes (U4: MECHANICS.md 5.3, 5.6). Here foes flee below a quarter of max HP, and turns follow
+  a timer of 36 - dexterity (here: `combat.c` WoundLevel, "Turn order").
+- **New: monster specials.** Ultima IV has "no splitting, regeneration, invisibility or summoning"
+  (U4: MECHANICS.md 5.6). Here monsters divide, summon, charm, steal, teleport and vanish, and the
+  undead take half damage (here: `combat.c` ApplyDamage, `comsubs.c` MonsterSpecial).
+
+### Magic
+
+- **Changed: the spell list.** Ultima IV: 26 spells A to Z, MP 5 to 45 each (U4: MECHANICS.md
+  5.10). Here: 48 spells in eight circles named in words of power, costing the circle in MP and
+  failing below that level (here: "Spell list", `cast.c` CastSpellCmd). Ultima IV has no level or
+  INT check (U4: MECHANICS.md 5.10).
+- **Kept: the eight reagents, and the mixture spent before the MP check** (U4: MECHANICS.md 5.10,
+  `U4_SPELL.C` CMD_Cast; here: "Casting"). **Changed:** a wrong mix loses the reagents in Ultima
+  IV (U4: `U4_MIX.C` CMD_Mix) but springs a trap here (here: `cmdsb.c` MixCmd).
+- **Kept: one party-wide effect at a time.** Ultima IV: J, N, P, Q, 10 rounds each (U4:
+  MECHANICS.md 1.4). Here: P, Q, T, C, N with longer counts, and stopping time (An Tym) is
+  **new** (here: "Status letters").
+- **Changed: light.** Ultima IV's Light works only in dungeons, 100 turns (U4: MECHANICS.md 5.10);
+  In Lor gives 100 minutes outside combat (here: `cast2.c` SetLightTurns).
+- **New: potions and scrolls** (here: `cast.c` UsePotion, UseScroll); Ultima IV's source has
+  neither (U4: `SRC/`).
+
+### Items and economy
+
+- **Changed: equipment.** Ultima IV: one weapon and one armour (U4: MECHANICS.md 4.1). Here: helm,
+  armour, two hands, ring and amulet, their weight limited by strength (here: "Wearing things").
+- **Changed: prices.** Ultima IV: fixed, selling gives half (U4: MECHANICS.md 5.4, `U4_SHOPS.C`
+  WeaponShopSell). Here they follow the talker's intelligence both ways (here: "Prices").
+- **Changed: inns.** Ultima IV cures poison, gives +100 to +198 HP and 1 MP (U4: MECHANICS.md 1.8,
+  `U4_SHOPS.C` InnNight). Here full HP and MP, but poisoned members die (here: `shoppes3.c` Rest).
+- **Changed: quest items.** Ultima IV: skull, bell, book, candle, key parts, horn, wheel, runes and
+  stones (U4: MECHANICS.md 3.4). Here Use lists moonstones, carpets, skull keys, amulet, crown,
+  sceptre, gem shards, spyglass, plans, sextant, watch and badge (here: `cast.c` UseCmd).
+
+### NPCs and conversation
+
+- **New: schedules.** Ultima IV townsfolk have a fixed movement type and no day or night (U4:
+  MECHANICS.md 1.7, `U4_NPC.C` MoveTownNpcs). Here each NPC follows three entries by the hour
+  (here: `npc.c` ActBySchedule), and a merchant trades only in the right one (here: "Talking").
+- **Changed: talking.** Ultima IV knows nine fixed topics matched on four letters (U4: MECHANICS.md
+  2.2, `U4_TALK.C` TalkToCitizen). Here a script holds any number of keywords, found anywhere in
+  the typed line, with follow-up questions (here: `talk.c` AskInterest, FindLabelAnswer).
+- **New: what talk can do.** Script codes raise or lower karma, call the guards and give items
+  (here: ENGINE.md "Talk scripts"); an Ultima IV citizen changes only Humility and Compassion
+  (U4: MECHANICS.md 3.2).
+- **Gone: Hawkwind** (U4: MECHANICS.md 2.8); this source has none, and Ctrl-K shows the karma
+  (here: ENGINE.md "Inside a mode loop").
+
+### Dungeons
+
+- **Kept: 8 levels of 8x8 cells**, the kind in the high nibble (U4: ENGINE.md section 5; here:
+  "Dungeons").
+- **Changed: hazards.** Ultima IV's traps hurt or put out the light (U4: MECHANICS.md 5.8); here a pit drops the
+  party a level (here: `dungeon.c` FallThroughPit). Ultima IV's orbs and stone altars (U4:
+  MECHANICS.md 3.4, 4.4) are **gone** from this game's cell kinds **(inferred)**.
+
+### Time, food and rest
+
+- **Changed: camping.** Ultima IV: once per 100 moves, +99 to +218 HP, ambush 1 in 8 (U4:
+  MECHANICS.md 1.8, `U4_HOLE.C` CMD_HoleUp). Here: rest to the wake hour, ambush 1 in 64 an hour,
+  1 to 63 HP after a rest of over 5 hours, 14 hours between (here: `cmds.c` HoleUpRest).
+- **Changed: food.** Ultima IV: 1/100 per member per turn, the dead too; starving costs 2 HP a turn
+  (U4: MECHANICS.md 1.3, `U4_UTIL.C` food_dec). Here: 1 per able member at 6:00, 12:00 and 18:00;
+  starving costs 1 to 8 HP an hour (here: `party.c` EndTurn).
+
+### Quest and ending
+
+- **Changed: shrines.** Ultima IV: meditation cycles, elevation when the virtue is exactly 99 (U4:
+  MECHANICS.md 3.3, `U4_SHRIN.C` EnterShrine). Here: the mantra three times, a quest ordained and
+  completed at the Codex, rewarded with karma and stats (here: `cast2.c` ShrineOfVirtue, Codex).
+- **Changed: the goal.** Ultima IV: eight elevations, the Abyss and the Codex's questions (U4:
+  MECHANICS.md 3.5, `U4_END.C` EndGame). Here: gem shards destroy the Shadowlords, who move between
+  towns each midnight, and the ending asks about the sandalwood box (here: `cast.c` UseGemShard,
+  `endgame.c` EndgameMain).
+- **New: capture at Blackthorn's palace**, where giving a mantra costs 5 karma (here:
+  `blckthrn.c` Interrogation).
+- **Changed: death.** Ultima IV: spare equipment lost, gold and food set to 200, experience kept
+  (U4: MECHANICS.md 5.9, `U4_UTIL.C` PartyDeath). Here experience falls to karma percent when karma
+  is below 98, and karma rises to 75 (here: `blckthrn.c` Death).
+
+### Interface and commands
+
+- **Changed: the letters** (U4: `U4_MAIN.C` main; here: `commands.c` ProcessCommand). D and W
+  (Wear) are gone, L is Look instead of Locate, P is Push instead of Peer, V views a gem instead
+  of Volume, and sound is Ctrl-S. Ultima IV's sextant is the Locate command (U4: `U4_LOCAT.C`
+  CMD_Locate); here an item for Use.
+- **Changed: saving.** Ultima IV's Quit refuses in towns, castles and shrines (U4: `U4_Q_N_V.C`
+  CMD_Quit); here `SaveGame` checks no location (here: `cast2.c` SaveGame).
+- **New: Ctrl-K shows karma.** Ultima IV shows the values only through a cheat (U4: ENGINE.md
+  section 7, `U4_MAIN.C` CheatShowKarma).
+
 ## Open questions
 
 1. **Armour does not reach the damage roll.** `RollDamage` subtracts

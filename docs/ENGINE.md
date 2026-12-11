@@ -701,7 +701,191 @@ pattern repeat for a given day **(inferred)**.
   (MATCHING.md, "The layout of the binary").
 - The saved game holds a field read once in combat (`party.defense`) and an Ultima IV
   structure for the import (`S_bc88_U4Party` in `structs.h`); how much of the engine was
-  carried over from Ultima IV is not stated in the repository.
+  carried over from Ultima IV is not stated in the repository. "Changes since Ultima IV" below
+  lists what the two decompilations show in common.
+
+## Changes since Ultima IV
+
+How Ultima V differs from Ultima IV as a program, read from both decompilations. "U4:" points
+into the Ultima IV decompilation (repository u4-decompiled-port): a section of its
+`docs/ENGINE.md`, or a file in it. "here:" points into this repository. "Lineage" above notes
+that how much of Ultima IV's engine was reused is not stated; "What carried over" below lists
+only what the two codes show. The rules of play are compared in MECHANICS.md under the same
+title.
+
+The largest changes: one program with 23 overlays instead of two programs, a newer compiler and
+an overlay linker, a single block-copy save, a game clock, compressed talk scripts, NPC
+schedules with pathfinding, speaker tones through the timer chip, and a real key-disk check.
+
+### Platform and toolchain
+
+- **Changed: compiler and linker.** Ultima IV: Microsoft C 4.00 with MASM 3.00 and LINK 3.51,
+  packed with EXEPACK (U4: ENGINE.md section 1, "Build chain"; `SRC/MAKEFILE`). Here: MSC 5.1 and
+  MSC 5.0 mixed, MASM, and Phoenix PLINK86plus 2.24 (here: "Compilers and linker"; MATCHING.md
+  "Two compilers").
+- **Kept: the pascal calling convention by default** (`/Gc`) and near calls in one code and one
+  data segment (U4: ENGINE.md sections 1, 4; here: "At a glance", "Memory model").
+- **New: Hercules.** Ultima IV loads `CGA.DRV`, `EGA.DRV` or `TANDY.DRV` (U4: ENGINE.md section
+  1, `U4_INIT.C` GameInit). Here `CGA.DRV`, `EGA.DRV`, `T1K.DRV` and `HER.DRV`, with a port 3BAh
+  test for a Hercules card (here: `A0DE0.ASM` DetectVideo).
+- **Kept: adapter detection** by the machine byte at F000:FFFE, a search for "Tandy" and INT 10h
+  AH=12h for an EGA (U4: ENGINE.md section 15, `LOW.ASM` low_gra; here: DetectVideo). **New:** a
+  Tandy with too little memory falls back to CGA (here: "Boot", `intro2.c`).
+- **Changed: disks.** Ultima IV asks for a PROGRAM and a PLAYER disk (U4: ENGINE.md section 15,
+  `U4_INIT.C` AskForDisk). Here disks are numbered 1, 2, 3 and 5, and a default drive of C or
+  above means a hard disk (here: "Disks", `swdisks.c` SwitchDisks).
+
+### Program structure and size
+
+- **Changed: one program.** Ultima IV is `TITLE.EXE` (title, story, gypsy) and `AVATAR.EXE` (the
+  game), linked by exit codes and a launcher that is not in the repository (U4: ENGINE.md
+  section 1, open question 1). Here one `ULTIMA.EXE` runs everything; title, creation and the
+  import are the INTRO and FONT overlays (here: "Overlays").
+- **Changed: size.** Ultima IV's game is 40 modules in one code segment, its addresses running
+  past E6DF (U4: ENGINE.md section 1, module table). Here the resident code ends at 86F0, and 23
+  code overlays share four areas above 81D0 (here: "The resident code", "Overlays"), so not all
+  of the code can sit in the one code segment at the same time **(inferred)**.
+- **Kept: a loop per kind of place.** Ultima IV has `main` (world and towns), `DNG_main` and
+  `COM_main`, combat entered from commands (U4: ENGINE.md section 3). Here `main` dispatches on
+  `mapId` to the overworld, town and dungeon loops, and combat runs from inside them (here: "The
+  outer loop").
+
+### Memory and overlays
+
+- **New: overlays.** Ultima IV has none; it splits into two programs, loads one driver and pages
+  maps in 1 KB pieces (U4: ENGINE.md section 13). Here PLINK86's overlay manager loads code into
+  four areas through 12-byte stubs (here: "Overlays", `PLMGR.ASM`), and the data segment comes
+  from `DATA.OVL` (here: "DATA.OVL").
+- **Kept: one 1 KB map buffer** for the world window or a town level (U4: ENGINE.md section 4,
+  `struct tArea`; here: `D_6608_map`, "The data segment"). **Changed:** Ultima IV's buffer also
+  holds a dungeon; here the dungeon has its own 0x200 bytes in the saved block, `dungeonMap`
+  (here: "The saved game block").
+- **Changed: far memory.** Ultima IV allocates shape, charset and driver blocks with DOS 48h (U4:
+  ENGINE.md section 4, `U4_DOS.ASM` dalloc). Here one page buffer, an `LZWSEGMENT`, and a free
+  stretch of code memory found through FLAMES (here: "Memory management", `AFLAMES.ASM`).
+
+### Data files and formats
+
+- **Changed: the world map.** Ultima IV: `WORLD.MAP`, 8x8 chunks of 32x32 tiles, 64 KB (U4:
+  ENGINE.md section 5, `U4_MAP.C` LoadMapChunk). Here `BRIT.DAT` and `UNDER.DAT` of 16x16
+  chunks, and for the surface a chunk index where 0xff means all water (here: `outsubs.c`
+  LoadChunk). **Kept:** a 32x32 window of four 16x16 pieces around the party (both sections).
+- **Changed: towns.** Ultima IV: one `.ULT` file per town, 500h bytes of map and NPCs (U4:
+  ENGINE.md section 5, "Places"). Here four files (`TOWNE`, `DWELLING`, `CASTLE`, `KEEP` `.DAT`)
+  of eight maps each, 1 KB per level and several levels per map, with NPCs and schedules apart in
+  `.NPC` files (here: "Towns", "Files").
+- **Changed: talk.** Ultima IV: `.TLK` records of 120h bytes, three bytes and 12 plain strings
+  (U4: ENGINE.md section 10). Here a count, a table of offsets and scripts packed through a
+  128-word table and control codes (here: "Talk scripts", `talk.c` StartTalk).
+- **Changed: dungeons and combat maps.** Ultima IV: one `.DNG` file per dungeon (200h map, then
+  100h rooms) and 14 `.CON` combat maps of C0h bytes (U4: ENGINE.md section 5). Here one
+  `DUNGEON.DAT` of 0x200 per dungeon, and rooms and combat maps of 0x160 bytes in `DUNGEON.CBT`
+  and `BRIT.CBT` (here: "Dungeons", "Files").
+- **Changed: compression.** Ultima IV's game reads its shapes uncompressed and only `TITLE.EXE`
+  decodes LZW (U4: ENGINE.md section 6, `SRC-TITLE/INFLATE.ASM`). Here the resident loader expands every
+  file listed in `fileNames` (LZW **(inferred)**, here: "Resources").
+- **Changed: texts move to data files.** Ultima IV keeps visions, Lord British and the ending as
+  strings in the programs (U4: ENGINE.md section 10). Here `LOOK2.DAT`, `SIGNS.DAT`, `KARMA.DAT`,
+  `SHOPPE.DAT`, `STORY.DAT`, `END.DAT` and others (here: "Files").
+
+### World and map representation
+
+- **Kept: the sizes.** A 256x256 world, 32x32 towns and 8x8x8 dungeons with the kind in the high
+  nibble (U4: ENGINE.md section 5; here: "World representation"). **New:** the underworld as a
+  second 256x256 map, chosen by `mapLevel` (here: "Map ids").
+- **Changed: the location number.** Ultima IV's `_loc`: 0 outdoors, buildings, dungeons, shrines
+  (U4: ENGINE.md section 4). Here `mapId`: 0, towns 1-32 by file, dungeons from 0x21, 0xff for
+  combat (here: "Map ids").
+- **Kept: 32 movers of 8 bytes, parked in a file outdoors.** Ultima IV: `struct tNPC`, eight
+  arrays of 32, saved to `OUTMONST.SAV` while inside (U4: ENGINE.md section 4). Here 32
+  `ActorFmt` records of 8 bytes, swapped with `BRIT.OOL` and `UNDER.OOL` (here: "Actors"). The
+  layout changes from arrays of fields to an array of records.
+- **Kept: tiles as the type system**, tile ranges deciding what can move where (U4: ENGINE.md
+  section 12, `U4_MAP.C` IsWalkable; here: "Tiles", `party.c` IsWalkableTile with a `moveType` table).
+
+### Rendering and video modes
+
+- **Kept: the 11x11 tile view** (U4: ENGINE.md section 6; here: "The tile view").
+- **Changed: line of sight.** Ultima IV casts eight recursive rays (U4: ENGINE.md section 6,
+  `U4_ANIM.C` ComputeVisibility, CastRay). Here a breadth-first walk with a 256-entry queue (here:
+  `visible.c` BuildVisibilityMap).
+- **New: a light map** from lamps, fires and moongates (here: `visible.c` BuildLightMap), needed
+  by the night that Ultima IV does not have.
+- **Changed: the dungeon view.** Ultima IV draws walls as filled quadrilaterals and lines (U4:
+  ENGINE.md section 6, `U4_3D.C` Render3D). Here it is drawn from images in `DNG1.16` to
+  `DNG3.16` (here: "The dungeon view"; not traced).
+- **Changed: the driver call.** Ultima IV jumps through a table of 25 hooks at the start of the
+  driver file (U4: ENGINE.md section 6, `U4_GRAPH.ASM` CallDriver). Here every `GRAP_xx` call goes
+  through one far pointer with a function number **(inferred)** (here: "Video drivers").
+- **Changed: text.** Ultima IV has one 8x8 charset on a 40x25 grid (U4: ENGINE.md section 6). Here
+  numbered text windows, a rune charset and a proportional font (here: "Text").
+
+### Input and timing
+
+- **Kept: BIOS keyboard polling** (U4: ENGINE.md section 7, `UTIL2.ASM` u_kbhit; here: "Input",
+  `A1B94.ASM` PollKey). **New:** Ctrl-B switches the key buffer on and off, and the game starts
+  with it off (here: "Input"). Ultima IV's poll also advances the random generator and redraws
+  (U4: ENGINE.md section 7); that was not seen in `PollKey`.
+- **Changed: what time means.** Ultima IV moves the moons, wind and balloon with screen redraws,
+  scaled by `speed_info` (U4: ENGINE.md section 3). Here game time is the clock moved by
+  `AdvanceTime`, and a calibrated busy loop and BIOS-tick waits pace the screen (here: "Timer
+  calibration", `A2056.ASM` WaitTicks).
+
+### Sound
+
+- **Changed: the timer chip.** Ultima IV only toggles the speaker bit at port 61h and never
+  programs ports 40h-43h (U4: ENGINE.md section 8, `U4_SOUND.ASM`). Here tones are set through
+  PIT channel 2 at port 42h (here: "Sound", `A2192.ASM` AudioTone), for effects such as the clock
+  chimes and Blackthorn's fanfare.
+
+### Save format
+
+- **Changed: one block.** Ultima IV saves `PARTY.SAV` (1F6h), `MONSTERS.SAV` and in a dungeon
+  `DNGMAP.SAV`, raw images of three structures, and refuses to save in towns (U4: ENGINE.md
+  section 9, `U4_Q_N_V.C` CMD_Quit). Here `SAVED.GAM` is the whole DGROUP range DS:55a6-6606
+  (0x1060 bytes), town NPCs and schedules included, plus `SAVED.OOL` (here: "Saving", `cast2.c`
+  SaveGame).
+- **New: reading Ultima IV's save.** The import reads the first character at offset 8 and the
+  virtues at offset 0x146 of `PARTY.SAV` (here: `structs.h` S_bc88_U4Party, S_bb1c;
+  `intro2.c` ConvertU4Savegame), matching Ultima IV's `struct tParty` (U4: ENGINE.md section 4).
+
+### Scripting, AI and random numbers
+
+- **New: cutscene scripts** at Blackthorn's palace (here: `blckthrn.c` RunScript). Ultima IV's
+  only byte script drives the title view (U4: ENGINE.md section 6, `SRC-TITLE/TITLE_0.C` StepViewScript).
+- **New: schedules and pathfinding.** Ultima IV has no schedules and no pathfinding, only greedy
+  steps (U4: ENGINE.md section 11). Here `ScheduleSlot`, `ActBySchedule` and a path search over
+  `searchGrid` (here: "NPC schedules", `npc.c` SearchPath).
+- **Changed: the generator.** Ultima IV: two generators over a 16-byte seed from the DOS time and
+  date, advanced on every key poll (U4: ENGINE.md section 14, `UTIL2.ASM` u_rand_a). Here one
+  16-bit seed with a rotate-and-xor step, returning a range with both ends included, reseeded
+  at an ambush, in talk and by the day for the blight (here: "Random numbers", `A2056.ASM`
+  RandomRange).
+
+### Copy protection
+
+- **Changed: a real check.** Ultima IV reads track 9 of the floppy but ignores the result (U4:
+  ENGINE.md section 15, `UTIL2.ASM` u_diskcheck). Here Origin's wrapper decrypts itself, checks
+  track 6 of the key disk and takes the real entry point from it; the GOG release replaces it
+  with a stub (here: "Copy protection and platform specifics", `PLSTART.ASM`).
+
+### What carried over
+
+No shared source file is shown; the compilers, linkers and file formats all differ. What both
+codes have in common, and so suggests a shared design **(inferred)**:
+
+- a 1 KB map buffer and a 32x32 window over a 256x256 world (U4: ENGINE.md sections 4, 5; here:
+  "The overworld");
+- 32 movers of 8 bytes swapped to a file while inside a place (U4: ENGINE.md section 4; here:
+  "Actors");
+- status letters G, P, S, D, to which Ultima V adds C (U4: ENGINE.md section 4; here: `macros.h`
+  STATUS_LIST);
+- one party-wide spell effect letter with a turn counter (U4: ENGINE.md section 12,
+  `spell_effect`; here: `statusIcon`, `protectTurns`);
+- the mixture spent before the MP check in casting (U4: `U4_SPELL.C` CMD_Cast; here: `cast.c`
+  CastSpellCmd);
+- the same experience doubling for levels (U4: `U4_LB.C` LB_LevelUp; here: `outsubsb.c`
+  Apparition).
 
 ## Open questions
 
