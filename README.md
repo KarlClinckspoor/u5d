@@ -35,6 +35,8 @@ other release; a GitHub Action regenerates the gog card on every push). It count
 
 `docs/MATCHING.md` explains the tools, the method and what was learned about the binary;
 `docs/PLAN.md` has the state and what is left.
+`docs/ENGINE.md` describes how the program works as software (boot, overlays, memory, files).
+`docs/MECHANICS.md` lists the game rules as the code computes them (combat, magic, time, prices).
 
 ## Building the original files
 
